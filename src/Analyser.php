@@ -78,6 +78,8 @@ class Analyser
 
     private Configuration $config;
 
+    private ComposerInstalled $composerInstalled;
+
     /**
      * className => path
      *
@@ -136,7 +138,8 @@ class Analyser
 
         $this->stopwatch = $stopwatch;
         $this->config = $config;
-        $this->composerJsonDependencies = $this->filterDependencies($composerJsonDependencies, $config, new ComposerInstalled($vendorDirs));
+        $this->composerInstalled = new ComposerInstalled($vendorDirs);
+        $this->composerJsonDependencies = $this->filterDependencies($composerJsonDependencies, $config);
         $this->vendorDirs = $vendorDirs;
         $this->classLoaders = array_values($classLoaders);
 
@@ -287,7 +290,10 @@ class Analyser
         );
 
         foreach ($unusedDependencies as $unusedDependency) {
-            if (!$ignoreList->shouldIgnoreError(ErrorType::UNUSED_DEPENDENCY, null, $unusedDependency)) {
+            if (
+                !$ignoreList->shouldIgnoreError(ErrorType::UNUSED_DEPENDENCY, null, $unusedDependency) // asked first, so ignores of users stay matched
+                && !$this->composerInstalled->installsNoFiles($unusedDependency) // no files means no symbols, such dependency can never be detected as used
+            ) {
                 $unusedErrors[] = $unusedDependency;
             }
         }
@@ -623,7 +629,6 @@ class Analyser
     private function filterDependencies(
         array $dependencies,
         Configuration $config,
-        ComposerInstalled $composerInstalled,
     ): array
     {
         $filtered = [];
@@ -631,10 +636,6 @@ class Analyser
         foreach ($dependencies as $dependency => $isDevDependency) {
             if (!$config->shouldAnalyseExtensions() && strpos($dependency, 'ext-') === 0) {
                 continue;
-            }
-
-            if ($composerInstalled->installsNoFiles($dependency)) {
-                continue; // no files means no symbols, such dependency can never be detected as used
             }
 
             $filtered[$dependency] = $isDevDependency;

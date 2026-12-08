@@ -695,6 +695,7 @@ class AnalyserTest extends TestCase
         self::assertNotFalse($vendorDir);
 
         $config = new Configuration();
+        $config->ignoreErrorsOnPackage('psr/log-implementation', [ErrorType::UNUSED_DEPENDENCY]); // ignore from older versions must stay matched
 
         $detector = new Analyser(
             $this->getStopwatchMock(),
