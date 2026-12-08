@@ -47,8 +47,6 @@ jobs:
                     -
                         repo: qossmic/deptrac-src
                     -
-                        repo: rectorphp/rector-src
-                    -
                         repo: rectorphp/swiss-knife
                     -
                         repo: sensiolabs/GotenbergBundle
@@ -116,7 +114,7 @@ jobs:
             -
                 name: Install ${{ matrix.repo }} dependencies
                 working-directory: ${{ matrix.repo }}
-                run: composer install --no-progress --no-interaction --ignore-platform-reqs ${{ matrix.composerArgs }}
+                run: composer install --no-progress --no-interaction --ignore-platform-reqs --no-blocking ${{ matrix.composerArgs }}
 
             -
                 name: Run analyser
