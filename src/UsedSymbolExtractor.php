@@ -113,7 +113,7 @@ class UsedSymbolExtractor
 
                 case T_NAMESPACE:
                     if (!$this->isKeywordUsedAsConstantName()) {
-                        $inGlobalScope = false;
+                        $inGlobalScope = $this->getTokenAfter($this->pointer)->text === '{';
                         $useStatements = [];
                         $useStatementKinds = [];
                     }

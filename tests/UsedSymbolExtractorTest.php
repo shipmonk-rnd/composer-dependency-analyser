@@ -148,6 +148,22 @@ class UsedSymbolExtractorTest extends TestCase
             ],
         ];
 
+        yield 'explicit global namespace' => [
+            __DIR__ . '/data/not-autoloaded/used-symbols/explicit-global-namespace.php',
+            [
+                SymbolKind::CLASSLIKE => [
+                    'UnknownClass' => [4, 5, 6, 23],
+                    'PDO' => [7, 24],
+                    'Vendor\GlobalClass' => [8, 25],
+                    'Vendor\Imported' => [12],
+                    'Alias' => [26],
+                ],
+            ],
+            [
+                strtolower('PDO') => SymbolKind::CLASSLIKE,
+            ],
+        ];
+
         yield 'curly braces' => [
             __DIR__ . '/data/not-autoloaded/used-symbols/curly-braces.php',
             [],
