@@ -317,6 +317,78 @@ class ConfigurationTest extends TestCase
         self::assertFalse($configuration->isExcludedFilepath('/excluded/not/match'));
     }
 
+    #[DataProvider('providePathBoundaries')]
+    public function testExcludedPathBoundaries(
+        string $configuredPath,
+        string $filePath,
+        bool $expected,
+    ): void
+    {
+        $configuration = new Configuration();
+        $configuration->addPathToExclude($configuredPath);
+
+        self::assertSame($expected, $configuration->isExcludedFilepath($filePath));
+    }
+
+    #[DataProvider('providePathBoundaries')]
+    public function testIgnoredPathBoundaries(
+        string $configuredPath,
+        string $filePath,
+        bool $expected,
+    ): void
+    {
+        $configuration = new Configuration();
+        $configuration->ignoreErrorsOnPath($configuredPath, [
+            ErrorType::UNKNOWN_CLASS,
+            ErrorType::UNKNOWN_FUNCTION,
+            ErrorType::SHADOW_DEPENDENCY,
+        ]);
+        $ignoreList = $configuration->getIgnoreList();
+
+        self::assertSame($expected, $ignoreList->shouldIgnoreUnknownClass('UnknownClass', $filePath));
+        self::assertSame($expected, $ignoreList->shouldIgnoreUnknownFunction('unknown_function', $filePath));
+        self::assertSame($expected, $ignoreList->shouldIgnoreError(ErrorType::SHADOW_DEPENDENCY, $filePath, 'vendor/package'));
+        self::assertCount($expected ? 0 : 3, $ignoreList->getUnusedIgnores());
+    }
+
+    #[DataProvider('providePathBoundaries')]
+    public function testIgnoredDependencyPathBoundaries(
+        string $configuredPath,
+        string $filePath,
+        bool $expected,
+    ): void
+    {
+        $configuration = new Configuration();
+        $configuration->ignoreErrorsOnPackageAndPath('vendor/package', $configuredPath, [ErrorType::SHADOW_DEPENDENCY]);
+        $ignoreList = $configuration->getIgnoreList();
+
+        self::assertFalse($ignoreList->shouldIgnoreError(ErrorType::SHADOW_DEPENDENCY, $filePath, 'other/package'));
+        self::assertSame($expected, $ignoreList->shouldIgnoreError(ErrorType::SHADOW_DEPENDENCY, $filePath, 'vendor/package'));
+        self::assertCount($expected ? 0 : 1, $ignoreList->getUnusedIgnores());
+    }
+
+    /**
+     * @return iterable<string, array{string, string, bool}>
+     */
+    public static function providePathBoundaries(): iterable
+    {
+        $directory = __DIR__ . DIRECTORY_SEPARATOR . 'data';
+        $child = $directory . DIRECTORY_SEPARATOR . 'autoloaded' . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . 'Clazz.php';
+        $root = Path::realpath(DIRECTORY_SEPARATOR);
+
+        yield 'exact directory' => [$directory, $directory, true];
+        yield 'directory child' => [$directory, $child, true];
+        yield 'trailing native separator' => [$directory . DIRECTORY_SEPARATOR, $child, true];
+        yield 'trailing slash' => [$directory . '/', $child, true];
+        yield 'directory sibling' => [$directory, $directory . '-sibling' . DIRECTORY_SEPARATOR . 'Clazz.php', false];
+        yield 'directory suffix' => [$directory, $directory . '2' . DIRECTORY_SEPARATOR . 'Clazz.php', false];
+        yield 'exact file' => [__FILE__, __FILE__, true];
+        yield 'file suffix' => [__FILE__, __FILE__ . '.bak', false];
+        yield 'file parent' => [__FILE__, __DIR__, false];
+        yield 'filesystem root' => [$root, $root, true];
+        yield 'root descendant' => [$root, __FILE__, true];
+    }
+
     /**
      * @return iterable<string, array{callable(Configuration): void, string}>
      */
