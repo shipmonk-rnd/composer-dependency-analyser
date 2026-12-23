@@ -7,7 +7,9 @@ use ShipMonk\ComposerDependencyAnalyser\Config\ErrorType;
 use ShipMonk\ComposerDependencyAnalyser\SymbolKind;
 use function array_fill_keys;
 use function preg_match;
+use function rtrim;
 use function strpos;
+use const DIRECTORY_SEPARATOR;
 
 class IgnoreList
 {
@@ -333,7 +335,7 @@ class IgnoreList
         string $path,
     ): bool
     {
-        return strpos($filePath, $path) === 0;
+        return $filePath === $path || strpos($filePath, rtrim($path, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR) === 0;
     }
 
 }

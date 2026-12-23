@@ -9,7 +9,9 @@ use ShipMonk\ComposerDependencyAnalyser\Path;
 use function array_merge;
 use function in_array;
 use function preg_match;
+use function rtrim;
 use function strpos;
+use const DIRECTORY_SEPARATOR;
 
 /**
  * @api
@@ -688,7 +690,7 @@ class Configuration
         string $path,
     ): bool
     {
-        return strpos($filePath, $path) === 0;
+        return $filePath === $path || strpos($filePath, rtrim($path, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR) === 0;
     }
 
     /**
