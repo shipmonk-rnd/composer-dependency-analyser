@@ -167,8 +167,10 @@ class ComposerJsonTest extends TestCase
      */
     public static function provideVendorDirsFromEnvironment(): iterable
     {
-        $basePath = sys_get_temp_dir();
-        $absoluteVendorDir = $basePath . '/absolute-vendor';
+        $basePath = realpath(sys_get_temp_dir());
+        self::assertNotFalse($basePath);
+
+        $absoluteVendorDir = sys_get_temp_dir() . '/absolute-vendor';
 
         yield 'relative override' => ['environment-vendor', 'configured-vendor', $basePath . '/environment-vendor'];
         yield 'absolute override' => [$absoluteVendorDir, 'configured-vendor', $absoluteVendorDir];
