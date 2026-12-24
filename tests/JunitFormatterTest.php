@@ -2,6 +2,9 @@
 
 namespace ShipMonk\ComposerDependencyAnalyser;
 
+use DOMDocument;
+use DOMXPath;
+use PHPUnit\Framework\Attributes\DataProvider;
 use ShipMonk\ComposerDependencyAnalyser\Config\Configuration;
 use ShipMonk\ComposerDependencyAnalyser\Config\ErrorType;
 use ShipMonk\ComposerDependencyAnalyser\Config\Ignore\UnusedErrorIgnore;
@@ -110,10 +113,14 @@ OUT;
     </testcase>
   </testsuite>
   <testsuite name="prod dependencies used only in dev paths" failures="1">
-    <testcase name="misplaced/package"></testcase>
+    <testcase name="misplaced/package">
+      <failure>prod dependencies used only in dev paths</failure>
+    </testcase>
   </testsuite>
   <testsuite name="unused dependencies" failures="1">
-    <testcase name="dead/package"></testcase>
+    <testcase name="dead/package">
+      <failure>unused dependencies</failure>
+    </testcase>
   </testsuite>
   <!-- showing only first example failure usage -->
 </testsuites>
@@ -152,10 +159,14 @@ OUT;
     </testcase>
   </testsuite>
   <testsuite name="prod dependencies used only in dev paths" failures="1">
-    <testcase name="misplaced/package"></testcase>
+    <testcase name="misplaced/package">
+      <failure>prod dependencies used only in dev paths</failure>
+    </testcase>
   </testsuite>
   <testsuite name="unused dependencies" failures="1">
-    <testcase name="dead/package"></testcase>
+    <testcase name="dead/package">
+      <failure>unused dependencies</failure>
+    </testcase>
   </testsuite>
   <!-- showing all failure usages -->
 </testsuites>
@@ -164,6 +175,62 @@ OUT;
         self::assertSame($this->normalizeEol($expectedRegularOutput), $regularOutput);
         self::assertSame($this->normalizeEol($expectedVerboseOutput), $verboseOutput);
         // editorconfig-checker-enable
+    }
+
+    #[DataProvider('providePackageErrorsWithoutUsages')]
+    public function testPackageErrorsWithoutUsagesHaveFailures(
+        bool $unusedDependency,
+        bool $verbose,
+        bool $showAllUsages,
+    ): void
+    {
+        $package = $unusedDependency ? 'unused/package' : 'misplaced/package';
+        $title = $unusedDependency ? 'unused dependencies' : 'prod dependencies used only in dev paths';
+        $result = new AnalysisResult(
+            1,
+            0.001,
+            [],
+            [],
+            [],
+            [],
+            [],
+            $unusedDependency ? [] : [$package],
+            $unusedDependency ? [$package] : [],
+            [],
+        );
+
+        $output = $this->getFormatterNormalizedOutput(static function (ResultFormatter $formatter) use ($result, $verbose, $showAllUsages): void {
+            $options = new CliOptions();
+            if ($verbose) {
+                $options->verbose = true;
+            }
+            $options->showAllUsages = $showAllUsages;
+            self::assertSame(1, $formatter->format($result, $options, new Configuration()));
+        });
+
+        self::assertNotSame('', $output);
+        $document = new DOMDocument();
+        self::assertTrue($document->loadXML($output));
+        $xpath = new DOMXPath($document);
+
+        self::assertSame($package, $xpath->evaluate('string(//testcase/@name)'));
+        self::assertSame(1.0, $xpath->evaluate('count(//testcase)'));
+        self::assertSame(1.0, $xpath->evaluate('sum(//testsuite/@failures)'));
+        self::assertSame(1.0, $xpath->evaluate('count(//testcase[failure])'));
+        self::assertSame($title, $xpath->evaluate('string(//testcase/failure)'));
+    }
+
+    /**
+     * @return iterable<string, array{bool, bool, bool}>
+     */
+    public static function providePackageErrorsWithoutUsages(): iterable
+    {
+        yield 'unused, default' => [true, false, false];
+        yield 'unused, verbose' => [true, true, false];
+        yield 'unused, all usages' => [true, false, true];
+        yield 'prod only in dev, default' => [false, false, false];
+        yield 'prod only in dev, verbose' => [false, true, false];
+        yield 'prod only in dev, all usages' => [false, false, true];
     }
 
     protected function createFormatter(Printer $printer): ResultFormatter
