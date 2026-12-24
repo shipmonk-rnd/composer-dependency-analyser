@@ -11,6 +11,7 @@ use function array_merge;
 use function count;
 use function dirname;
 use function file_get_contents;
+use function getenv;
 use function glob;
 use function is_array;
 use function is_file;
@@ -80,7 +81,11 @@ class ComposerJson
         $basePath = dirname($composerJsonPath);
 
         $composerJsonData = $this->parseComposerJson($composerJsonPath);
-        $this->composerVendorDir = $this->resolveComposerVendorDir($basePath, $composerJsonData['config']['vendor-dir'] ?? 'vendor');
+        $vendorDir = getenv('COMPOSER_VENDOR_DIR');
+        $this->composerVendorDir = $this->resolveComposerVendorDir(
+            $basePath,
+            $vendorDir !== false ? $vendorDir : ($composerJsonData['config']['vendor-dir'] ?? 'vendor'),
+        );
         $this->composerAutoloadPath = Path::normalize($this->composerVendorDir . '/autoload.php');
 
         $requiredPackages = $composerJsonData['require'] ?? [];

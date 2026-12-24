@@ -2,18 +2,24 @@
 
 namespace ShipMonk\ComposerDependencyAnalyser;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use function chdir;
 use function dirname;
 use function file_put_contents;
+use function getenv;
 use function json_encode;
 use function mkdir;
 use function preg_quote;
+use function putenv;
 use function realpath;
 use function str_replace;
 use function strtr;
 use function sys_get_temp_dir;
+use function tempnam;
+use function unlink;
 use const DIRECTORY_SEPARATOR;
+use const JSON_THROW_ON_ERROR;
 
 class ComposerJsonTest extends TestCase
 {
@@ -107,6 +113,71 @@ class ComposerJsonTest extends TestCase
             strtr(sys_get_temp_dir() . '/vendor-beside/data/autoload.php', '/', DIRECTORY_SEPARATOR),
             $composerJson->composerAutoloadPath,
         );
+    }
+
+    #[DataProvider('provideVendorDirsFromEnvironment')]
+    public function testVendorDirFromEnvironment(
+        ?string $environmentVendorDir,
+        ?string $configuredVendorDir,
+        string $expectedVendorDir,
+    ): void
+    {
+        $generatedComposerJson = tempnam(sys_get_temp_dir(), 'composer-vendor-env');
+        self::assertNotFalse($generatedComposerJson);
+        $previousVendorDir = getenv('COMPOSER_VENDOR_DIR');
+
+        try {
+            $data = [
+                'require' => [
+                    'ext-json' => '*',
+                ],
+            ];
+
+            if ($configuredVendorDir !== null) {
+                $data['config'] = ['vendor-dir' => $configuredVendorDir];
+            }
+
+            file_put_contents($generatedComposerJson, json_encode($data, JSON_THROW_ON_ERROR));
+            self::assertTrue(putenv($environmentVendorDir === null ? 'COMPOSER_VENDOR_DIR' : 'COMPOSER_VENDOR_DIR=' . $environmentVendorDir));
+            self::assertSame($environmentVendorDir ?? false, getenv('COMPOSER_VENDOR_DIR'));
+
+            $composerJson = new ComposerJson($generatedComposerJson);
+
+            if ($environmentVendorDir === '') {
+                self::assertDirectoryExists($expectedVendorDir);
+                self::assertSame(realpath($expectedVendorDir), realpath($composerJson->composerVendorDir));
+            } else {
+                self::assertSame(
+                    strtr($expectedVendorDir, '/', DIRECTORY_SEPARATOR),
+                    $composerJson->composerVendorDir,
+                );
+            }
+            self::assertSame(
+                strtr($expectedVendorDir . '/autoload.php', '/', DIRECTORY_SEPARATOR),
+                $composerJson->composerAutoloadPath,
+            );
+        } finally {
+            putenv($previousVendorDir === false ? 'COMPOSER_VENDOR_DIR' : 'COMPOSER_VENDOR_DIR=' . $previousVendorDir);
+            unlink($generatedComposerJson);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{?string, ?string, string}>
+     */
+    public static function provideVendorDirsFromEnvironment(): iterable
+    {
+        $basePath = sys_get_temp_dir();
+        $absoluteVendorDir = $basePath . '/absolute-vendor';
+
+        yield 'relative override' => ['environment-vendor', 'configured-vendor', $basePath . '/environment-vendor'];
+        yield 'absolute override' => [$absoluteVendorDir, 'configured-vendor', $absoluteVendorDir];
+        yield 'relative override without config' => ['environment-vendor', null, $basePath . '/environment-vendor'];
+        yield 'absolute override without config' => [$absoluteVendorDir, null, $absoluteVendorDir];
+        yield 'zero override' => ['0', 'configured-vendor', $basePath . '/0'];
+        yield 'empty override' => ['', 'configured-vendor', $basePath];
+        yield 'configured fallback' => [null, 'configured-vendor', $basePath . '/configured-vendor'];
+        yield 'default fallback' => [null, null, $basePath . '/vendor'];
     }
 
 }
