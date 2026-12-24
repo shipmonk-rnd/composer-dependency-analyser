@@ -617,6 +617,107 @@ class AnalyserTest extends TestCase
         self::assertEquals(self::createAnalysisResult(1, []), $result);
     }
 
+    #[DataProvider('provideInternalClassLikeConfigs')]
+    public function testInternalClassLikeNames(bool $analyseExtensions): void
+    {
+        $vendorDir = realpath(__DIR__ . '/../vendor');
+        $path = realpath(__DIR__ . '/data/not-autoloaded/internal-classlike-case/names.php');
+        self::assertNotFalse($vendorDir);
+        self::assertNotFalse($path);
+
+        $config = new Configuration();
+        $config->addPathToScan($path, false);
+
+        if (!$analyseExtensions) {
+            $config->disableExtensionsAnalysis();
+        }
+
+        $result = (new Analyser(
+            $this->getStopwatchMock(),
+            $vendorDir,
+            [$vendorDir => $this->getClassLoaderMock()],
+            $config,
+            ['ext-dom' => false],
+        ))->run();
+
+        $this->assertResultsWithoutUsages(self::createAnalysisResult(1, []), $result);
+        self::assertEquals($analyseExtensions ? [
+            'ext-dom' => ['dOmDoCuMeNt' => [new SymbolUsage($path, 6, SymbolKind::CLASSLIKE)]],
+        ] : [], $result->getUsages());
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function provideInternalClassLikeConfigs(): iterable
+    {
+        yield 'extensions enabled' => [true];
+        yield 'extensions disabled' => [false];
+    }
+
+    /**
+     * @runInSeparateProcess It defines a global constant to check class/constant separation
+     */
+    #[DataProvider('provideInternalClassLikeConstants')]
+    public function testInternalClassLikeConstants(
+        string $filename,
+        bool $usesExtension,
+    ): void
+    {
+        require __DIR__ . '/data/not-autoloaded/internal-classlike-case/constant-definition.php';
+
+        $vendorDir = realpath(__DIR__ . '/../vendor');
+        $path = realpath(__DIR__ . '/data/not-autoloaded/internal-classlike-case/' . $filename);
+        self::assertNotFalse($vendorDir);
+        self::assertNotFalse($path);
+
+        $config = new Configuration();
+        $config->addPathToScan($path, false);
+
+        $result = (new Analyser(
+            $this->getStopwatchMock(),
+            $vendorDir,
+            [$vendorDir => $this->getClassLoaderMock()],
+            $config,
+            ['ext-dom' => false],
+        ))->run();
+
+        $this->assertResultsWithoutUsages(self::createAnalysisResult(1, $usesExtension ? [] : [
+            ErrorType::UNUSED_DEPENDENCY => ['ext-dom'],
+        ]), $result);
+        self::assertEquals($usesExtension ? [
+            'ext-dom' => ['DOMDocument' => [new SymbolUsage($path, 7, SymbolKind::CLASSLIKE)]],
+        ] : [], $result->getUsages());
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function provideInternalClassLikeConstants(): iterable
+    {
+        yield 'constant does not hide class usage' => ['constant-and-class.php', true];
+        yield 'constant is not a class usage' => ['constant-only.php', false];
+    }
+
+    public function testForceUsedInternalClassLike(): void
+    {
+        $vendorDir = realpath(__DIR__ . '/../vendor');
+        self::assertNotFalse($vendorDir);
+
+        $config = new Configuration();
+        $config->addForceUsedSymbol('DOMDocument');
+
+        $result = (new Analyser(
+            $this->getStopwatchMock(),
+            $vendorDir,
+            [$vendorDir => $this->getClassLoaderMock()],
+            $config,
+            ['ext-dom' => false],
+        ))->run();
+
+        self::assertEquals(self::createAnalysisResult(0, []), $result);
+    }
+
     public function testExtensions(): void
     {
         $vendorDir = realpath(__DIR__ . '/../vendor');

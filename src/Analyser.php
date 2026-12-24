@@ -121,6 +121,13 @@ class Analyser
     private array $knownSymbolKinds = [];
 
     /**
+     * lowercase internal class-like name => canonical name
+     *
+     * @var array<string, string>
+     */
+    private array $internalClassLikeNames = [];
+
+    /**
      * @param array<string, ClassLoader> $classLoaders vendorDir => ClassLoader (e.g. result of \Composer\Autoload\ClassLoader::getRegisteredLoaders())
      * @param array<string, bool> $composerJsonDependencies package or ext-* => is dev dependency
      */
@@ -173,6 +180,10 @@ class Analyser
             foreach ($usedSymbolsByKind as $kind => $usedSymbols) {
                 foreach ($usedSymbols as $usedSymbol => $lineNumbers) {
                     $normalizedUsedSymbolName = $kind === SymbolKind::FUNCTION ? strtolower($usedSymbol) : $usedSymbol;
+
+                    if ($kind === SymbolKind::CLASSLIKE) {
+                        $normalizedUsedSymbolName = $this->internalClassLikeNames[strtolower($usedSymbol)] ?? $usedSymbol;
+                    }
 
                     if (isset($this->ignoredSymbols[$normalizedUsedSymbolName])) {
                         continue;
@@ -598,6 +609,7 @@ class Analyser
                 $classReflection = new ReflectionClass($classLikeName);
 
                 if ($classReflection->getExtension() !== null) {
+                    $this->internalClassLikeNames[strtolower($classLikeName)] = $classLikeName;
                     $extensionName = $this->getNormalizedExtensionName($classReflection->getExtension()->name);
 
                     if (in_array($extensionName, self::CORE_EXTENSIONS, true) || !$config->shouldAnalyseExtensions()) {
