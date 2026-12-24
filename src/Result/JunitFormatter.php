@@ -185,6 +185,10 @@ class JunitFormatter implements ResultFormatter
         foreach ($errors as $packageName => $usagesPerClassname) {
             $xml .= sprintf('<testcase name="%s">', $this->escape($packageName));
 
+            if ($usagesPerClassname === []) {
+                $xml .= sprintf('<failure>%s</failure>', $this->escape($title));
+            }
+
             $printedSymbols = 0;
 
             foreach ($usagesPerClassname as $symbol => $usages) {
