@@ -4,6 +4,7 @@ namespace ShipMonk\ComposerDependencyAnalyser;
 
 use ShipMonk\ComposerDependencyAnalyser\Exception\InvalidPathException;
 use function array_pop;
+use function count;
 use function end;
 use function implode;
 use function is_dir;
@@ -56,6 +57,8 @@ class Path
 
     public static function normalize(string $path): string
     {
+        $hasDriveRoot = (bool) preg_match('#[a-z]:[/\\\\]#Ai', $path);
+
         /** @var list<string> $parts */
         $parts = $path === ''
             ? []
@@ -63,11 +66,19 @@ class Path
         $result = [];
 
         foreach ($parts as $part) {
+            if ($part === '..' && $hasDriveRoot && count($result) === 1) {
+                continue;
+            }
+
             if ($part === '..' && $result !== [] && end($result) !== '..' && end($result) !== '') {
                 array_pop($result);
             } elseif ($part !== '.') {
                 $result[] = $part;
             }
+        }
+
+        if ($hasDriveRoot && count($result) === 1) {
+            $result[] = '';
         }
 
         return $result === ['']
