@@ -225,7 +225,7 @@ class UsedSymbolExtractor
         $statements = [];
         $kind = SymbolKind::CLASSLIKE;
         $explicitAlias = false;
-        $kindFrozen = false;
+        $kindFrozen = true;
 
         while ($this->pointer < $this->numTokens) {
             $token = $this->tokens[$this->pointer++];

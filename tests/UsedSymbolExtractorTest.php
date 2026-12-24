@@ -38,6 +38,43 @@ class UsedSymbolExtractorTest extends TestCase
      */
     public static function provideVariants(): iterable
     {
+        yield 'flat function imports' => [
+            __DIR__ . '/data/not-autoloaded/used-symbols/flat-function-imports.php',
+            [
+                SymbolKind::FUNCTION => [
+                    'strlen' => [9],
+                    'trim' => [10],
+                    'substr' => [11],
+                    'PHPUnit\Framework\assertTrue' => [12],
+                    'PHPUnit\Framework\assertFalse' => [13],
+                    'PHPUnit\Framework\assertSame' => [14],
+                ],
+                SymbolKind::CLASSLIKE => [
+                    'PHPUnit\Framework\Exception' => [15],
+                    'DateTimeImmutable' => [16],
+                    'stdClass' => [17],
+                ],
+            ],
+        ];
+
+        yield 'flat constant imports' => [
+            __DIR__ . '/data/not-autoloaded/used-symbols/flat-constant-imports.php',
+            [
+                SymbolKind::CONSTANT => [
+                    'PHP_INT_SIZE' => [9],
+                    'PHP_INT_MAX' => [10],
+                    'PHP_EOL' => [11],
+                    'My\Symbols\FIRST' => [12],
+                    'My\Symbols\SECOND' => [13],
+                    'My\Symbols\MIXED' => [14],
+                ],
+                SymbolKind::CLASSLIKE => [
+                    'My\Symbols\SomeClass' => [15],
+                    'DateTimeImmutable' => [16],
+                ],
+            ],
+        ];
+
         yield 'use statements' => [
             __DIR__ . '/data/not-autoloaded/used-symbols/use-statements.php',
             [
